@@ -1,0 +1,51 @@
+name: Build NOOR APK
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v1.0.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download project zip from the release
+        run: |
+          mkdir -p dl proj
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'NOOR*.zip' --dir dl
+          ls -lh dl
+          for z in dl/*.zip; do unzip -o -q "$z" -d proj; done
+
+      - name: Check project and models
+        run: |
+          A=proj/app/src/main/assets
+          for f in proj/gradlew proj/app/build.gradle.kts "$A/model-en-us/am/final.mdl" "$A/model-en-us/graph/Gr.fst" "$A/model-en-us/graph/HCLr.fst" "$A/model-en-us/ivector/final.ie" "$A/model-spk/final.ext.raw"; do
+            if [ ! -s "$f" ]; then echo "::error::Missing in release zip: $f"; exit 1; fi
+          done
+
+      - name: Build debug APK
+        run: |
+          cd proj
+          chmod +x ./gradlew
+          ./gradlew :app:assembleDebug --stacktrace
+
+      - name: Attach APK to the release
+        run: |
+          cp proj/app/build/outputs/apk/debug/app-debug.apk "NOOR-${TAG}.apk"
+          gh release upload "$TAG" "NOOR-${TAG}.apk" --repo "$GITHUB_REPOSITORY" --clobber
