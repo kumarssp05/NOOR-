@@ -39,13 +39,13 @@ jobs:
             if [ ! -s "$f" ]; then echo "::error::Missing in release zip: $f"; exit 1; fi
           done
 
-      - name: Build debug APK
+      - name: Build release APK (not debuggable)
         run: |
           cd proj
           chmod +x ./gradlew
-          ./gradlew :app:assembleDebug --stacktrace
+          ./gradlew :app:assembleRelease -x lintVitalRelease -x lintVitalAnalyzeRelease -x lintVitalReportRelease --stacktrace || ./gradlew :app:assembleRelease --stacktrace
 
       - name: Attach APK to the release
         run: |
-          cp proj/app/build/outputs/apk/debug/app-debug.apk "NOOR-${TAG}.apk"
+          cp proj/app/build/outputs/apk/release/app-release.apk "NOOR-${TAG}.apk"
           gh release upload "$TAG" "NOOR-${TAG}.apk" --repo "$GITHUB_REPOSITORY" --clobber
