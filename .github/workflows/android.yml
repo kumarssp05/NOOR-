@@ -2,7 +2,7 @@ name: Build NOOR APK
 
 on:
   release:
-    types: [published]
+    types: [published, edited]
   workflow_dispatch:
     inputs:
       tag:
@@ -25,12 +25,15 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Download project zip from the release
+      - name: Download project zip from the release (newest NOOR*.zip only)
         run: |
           mkdir -p dl proj
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'NOOR*.zip' --dir dl
+          NAME=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '[.assets[] | select(.name | test("^NOOR.*[.]zip$"))] | sort_by(.createdAt) | last | .name')
+          echo "Using zip: $NAME"
+          if [ -z "$NAME" ] || [ "$NAME" = "null" ]; then echo "::error::No NOOR*.zip found in release $TAG"; exit 1; fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern "$NAME" --dir dl
           ls -lh dl
-          for z in dl/*.zip; do unzip -o -q "$z" -d proj; done
+          unzip -o -q "dl/$NAME" -d proj
 
       - name: Check project and models
         run: |
